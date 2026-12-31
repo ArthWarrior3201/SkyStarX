@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src 'self' blob:; object-src 'none'"><title>SkyStarX</title><link rel="stylesheet" href="style.css">
+<header><img src="icon.png" width="52"><b>SkyStarX</b><small>v0.1</small><span id="badge">● Ready</span></header>
+<main>
+<h1>Desktop assistant</h1>
+<div class="pair"><label>Provider<select id="provider"></select></label><label>Vision model<select id="model"></select></label></div>
+<p id="host"></p>
+<div class="row"><input type="password" id="secret" autocomplete="off" placeholder="API key"><button id="save">Save key</button><button id="forget">Forget</button></div>
+<section><textarea id="task" placeholder="What should I do on your computer?" aria-label="Command"></textarea>
+<div class="row"><button id="mic">◉ Speak</button><small id="voice"></small><button id="start">Run task ↗</button></div></section>
+<label><input type="checkbox" id="review" checked> Ask before each action</label>
+<p id="notice"></p>
+<p id="status" role="status">Your keys stay encrypted on this device.</p>
+</main><script src="ui.js"></script></html>
