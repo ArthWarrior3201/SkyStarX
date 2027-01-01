@@ -18,7 +18,7 @@ function handle(k,fn){ipcMain.handle(k,(_, ...args)=>fn(...args))}
 app.whenReady().then(()=>{
  file=path.join(app.getPath('userData'),'settings.json')
  state=fs.existsSync(file)?JSON.parse(fs.readFileSync(file)):{keys:{}}
- win=new BrowserWindow({width:680,height:745,minWidth:520,minHeight:620,backgroundColor:'#10111c',autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.js'),sandbox:true,backgroundThrottling:false}})
+ win=new BrowserWindow({width:790,height:820,minWidth:560,minHeight:640,backgroundColor:'#10111c',autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.js'),sandbox:true,backgroundThrottling:false}})
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
  win.webContents.on('will-navigate',e=>e.preventDefault())
  win.webContents.on('render-process-gone',stop)
@@ -40,7 +40,8 @@ app.whenReady().then(()=>{
  state.id=id;persist()
  })
  handle('voice',async(id,bytes)=>{
- if(!['openai','groq'].includes(id))throw Error('Voice requires OpenAI or Groq')
+ if(id==='google')return require('./media').googleVoice(request,find(id),key(id),bytes)
+ if(!['openai','groq'].includes(id))throw Error('Choose Google, OpenAI or Groq for voice.')
  const form=new FormData()
  form.append('model',id==='groq'?'whisper-large-v3-turbo':'whisper-1')
  form.append('file',new Blob([bytes],{type:'audio/webm'}),'command.webm')

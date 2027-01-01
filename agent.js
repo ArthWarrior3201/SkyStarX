@@ -40,6 +40,7 @@ function planner(p,m,key,signal){
  if(m.mode==='Live')return live(p,m,key,signal)
  return async(task,data)=>{
  const text=instruction+'\n'+task,video=m.mode==='Video',mimeType=video?'video/webm':'image/jpeg'
+ if(m.tool)return require('./media').astra(request,p,key,signal,text,data)
  const post=(route,h,b)=>request(p.url+route,{'Content-Type':'application/json',...h},JSON.stringify(b),signal)
  if(p.id==='google'){
  const r=await post('/models/'+encodeURIComponent(m.name)+':generateContent',{'x-goog-api-key':key},{contents:[{parts:[{text},{inlineData:{mimeType,data}}]}]})
