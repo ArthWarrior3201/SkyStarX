@@ -15,7 +15,7 @@ require('node:test')('vision adapters',async()=>{
 const test=require('node:test')
 test('catalog restrictions and input types',()=>{
  for(const p of catalog)for(const m of p.models){
- assert(!/healthcare|daybreak|medical|embedding|deep-research|codex|:batch/i.test(m.name))
+ assert(!/healthcare|daybreak|medical|ocr|content-safety|embedding|deep-research|codex|:batch/i.test(m.name))
  assert(m.inputs.some(x=>['image','video'].includes(x)))
  }
  for(const [id,name] of [['openai','gpt-6.3-astra'],['google','gemini-helium']]){
