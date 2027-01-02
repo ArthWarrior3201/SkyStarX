@@ -13,9 +13,9 @@ function update(){
  const tag=document.createElement('span');tag.textContent=input[0].toUpperCase()+input.slice(1);$('caps').append(tag)
  }
  const missing=m.inputs.filter(x=>!m.route.includes(x)&&!(x==='video'&&m.tool))
- $('route').textContent=(m.tool?'OpenAI Responses · Video read':{Video:'Video clips',Image:'Screenshots',Live:'Live session'}[m.mode])+(missing.length?' · '+missing.join(' and ')+' not listed by this gateway':'')
+ $('route').textContent=(m.tool?'OpenAI Responses · Video read':{Video:'JPEG screenshots',Image:'Screenshots',Live:'Live session'}[m.mode])+(missing.length?' · '+missing.join(' and ')+' not listed by this gateway':'')
  if(p.id==='openrouter')$('route').textContent=(m.name==='openrouter/free'?'Free · Automatically picks a compatible model':m.free?'Free · No paid fallback':m.tee?'Paid · TEE uses hardware-isolated processing':'Paid')+' · '+$('route').textContent
- $('notice').textContent='Run shares your primary display with '+p.name+' for up to 20 steps. '+(m.tool?'Clips upload to OpenAI with a one-hour expiry. Deletion is requested after each step.':'Close private windows first. Screen audio stays off.')
+ $('notice').textContent='Run shares your primary display with '+p.name+' until the task ends or you stop it. '+(m.tool?'Clips upload to OpenAI with a one-hour expiry. Deletion is requested after each step.':'Close private windows first. Screen audio stays off.')
 }
 function renderModels(preferred){
  const router=p.id==='openrouter'
@@ -121,7 +121,7 @@ $('mic').onclick=async()=>{
 }
 const base64=blob=>new Promise(resolve=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.readAsDataURL(blob)})
 async function clip(ms){
- const r=new MediaRecorder(stream,{mimeType:m.tool?'video/mp4;codecs=avc1.42001E':'video/webm;codecs=vp8',videoBitsPerSecond:1200000})
+ const r=new MediaRecorder(stream,{mimeType:'video/mp4;codecs=avc1.42001E',videoBitsPerSecond:1200000})
  const result=new Promise((resolve,reject)=>{r.ondataavailable=e=>resolve(base64(e.data));r.onerror=reject})
  r.start();await pause(ms);if(r.state==='recording')r.stop();return result
 }
@@ -144,7 +144,7 @@ $('start').onclick=async()=>{
  await pause(m.mode==='Live'?1050:600)
  if(!stream)break
  let data
- if(m.mode==='Video')data=await clip(action==='wait'?6000:action==='scroll'?3500:1600)
+ if(m.tool)data=await clip(action==='wait'?6000:action==='scroll'?3500:1600)
  else{canvas.getContext('2d').drawImage(v,0,0);data=canvas.toDataURL('image/jpeg',.83).split(',')[1]}
  if(!stream)break
  const r=await api.step(data)

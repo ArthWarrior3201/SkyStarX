@@ -38,7 +38,7 @@ test('Astra uploads MP4, uses hosted video_read and removes upload even on failu
  const b=JSON.parse(opt.body)
  assert.equal(b.tools[0].type,'video_read')
  assert.equal(b.input[0].content[0].file_id,'file-test')
- return {ok:!fail,status:400,json:()=>({output:[{content:[{type:'output_text',text:'ok'}]}]})}
+ return {ok:!fail,status:400,text:async()=>'Invalid clip',json:()=>({output:[{content:[{type:'output_text',text:'ok'}]}]})}
  }
  const run=planner(p,m,'fake',new AbortController().signal)('test','AAAA')
  if(fail)await assert.rejects(run,/400/)
@@ -65,12 +65,51 @@ test('OpenRouter tiers use exact published IDs and never synthesize free variant
  assert(bundled.some(x=>x.name==='openrouter/free'))
  for(const m of bundled)assert.equal(m.free,m.name.endsWith(':free')||m.name==='openrouter/free')
 })
-test('Free chat sends the unmodified route and never retries a paid endpoint',async()=>{
+test('Free chat sends the unmodified route and never retries a paid endpoint',async t=>{
+ t.mock.method(require('node:timers/promises'),'setTimeout',async()=>{})
  const p=catalog.find(x=>x.id==='openrouter')
  for(const m of p.models.filter(x=>x.free)){
  let calls=0
- global.fetch=async(url,opts)=>{calls++;assert.equal(JSON.parse(opts.body).model,m.name);return {ok:false,status:429}}
+ global.fetch=async(url,opts)=>{calls++;assert.equal(JSON.parse(opts.body).model,m.name);return new Response('Busy',{status:429})}
  await assert.rejects(planner(p,m,'fake',new AbortController().signal)('task','data'),/429/)
+ assert.equal(calls,4)
+ }
+})
+const {request}=require('./agent')
+test('retry delays double with jitter and the fourth attempt may succeed',async t=>{
+ const delays=[],responses=[429,502,503,200]
+ t.mock.method(require('node:timers/promises'),'setTimeout',async ms=>{delays.push(ms)})
+ t.mock.method(Math,'random',()=>0.25)
+ global.fetch=async()=>new Response('{"ok":true}',{status:responses.shift()})
+ assert.deepEqual(await request('mock',{},'',new AbortController().signal),{ok:true})
+ assert.deepEqual(delays,[1750,3250,6250])
+})
+test('stop interrupts a 504 backoff before another request',async()=>{
+ const controller=new AbortController()
+ let calls=0
+ global.fetch=async()=>{calls++;return new Response('busy',{status:504})}
+ const pending=request('mock',{},'',controller.signal)
+ setImmediate(()=>controller.abort())
+ await assert.rejects(pending,{name:'AbortError'})
  assert.equal(calls,1)
+})
+test('non-retryable provider errors expose only the first 180 characters',async()=>{
+ for(const status of [400,401,402,403,500]){
+ let calls=0
+ global.fetch=async()=>{calls++;return new Response('x'.repeat(180)+'extra',{status})}
+ await assert.rejects(request('mock',{},'',new AbortController().signal),{message:'Provider returned HTTP '+status+'. '+'x'.repeat(180)})
+ assert.equal(calls,1)
+ }
+})
+test('standard video-capable routes send JPEG frames',async()=>{
+ for(const id of ['google','openrouter']){
+ const p=catalog.find(x=>x.id===id),m=p.models.find(x=>x.mode==='Video'&&!x.tool)
+ global.fetch=async(url,opts)=>{
+ const b=JSON.parse(opts.body)
+ if(id==='google')assert.deepEqual(b.contents[0].parts[1].inlineData,{mimeType:'image/jpeg',data:'jpeg'})
+ else assert.equal(b.messages[0].content[1].image_url.url,'data:image/jpeg;base64,jpeg')
+ return Response.json({choices:[{message:{content:'ok'}}],candidates:[{content:{parts:[{text:'ok'}]}}]})
+ }
+ assert.equal(await planner(p,m,'fake',new AbortController().signal)('task','jpeg'),'ok')
  }
 })

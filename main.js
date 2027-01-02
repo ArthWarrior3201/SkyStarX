@@ -60,7 +60,7 @@ app.whenReady().then(()=>{
  if(!globalShortcut.register('CommandOrControl+Shift+X',stop))throw Error('Stop shortcut unavailable')
  state.id=id;state.model=name;persist()
  const controller=new AbortController()
- job={controller,task,review,history:[],plan:planner(p,m,secret,controller.signal),count:0}
+ job={controller,task,review,history:[],plan:planner(p,m,secret,controller.signal)}
  tray=new Tray(nativeImage.createFromPath(path.join(__dirname,'icon.png')).resize({width:18,height:18}))
  tray.setToolTip('SkyStarX sharing screen • Stop')
  tray.setContextMenu(Menu.buildFromTemplate([{label:'Stop screen sharing',click:stop}]))
@@ -71,8 +71,8 @@ app.whenReady().then(()=>{
  handle('stop',stop)
  handle('step',async data=>{
  const j=job
- if(!j||++j.count>20)throw Error('Session ended or 20-step limit reached.')
- const a=parse(await j.plan('Task: '+j.task+'\nRecent actions: '+JSON.stringify(j.history.slice(-6)),data))
+ if(!j)throw Error('Session ended.')
+ const a=parse(await j.plan('Task: '+j.task+'\nRecent actions: '+JSON.stringify(j.history),data))
  j.controller.signal.throwIfAborted()
  const action=a.action
  if(['done','stop'].includes(action))return {end:true,message:String(a.reason||action)}
@@ -88,7 +88,12 @@ app.whenReady().then(()=>{
  }else if(action==='type')robot.typeString(a.text)
  else if(action==='key')robot.keyTap(a.key)
  else if(action==='scroll')robot.scrollMouse(0,a.y)
+ if(action!=='wait'){
+  await new Promise(r=>setTimeout(r,800))
+  j.controller.signal.throwIfAborted()
+ }
  j.history.push(a)
+ if(j.history.length>6)j.history.shift()
  return {action}
  })
  win.loadFile('index.html')
