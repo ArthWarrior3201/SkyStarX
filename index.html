@@ -5,6 +5,7 @@
 <div class="title"><h1>Desktop assistant</h1><small id="count"></small></div>
 <section>
 <div class="pair"><label>Provider<select id="provider"></select></label><label>Model<select id="model"></select></label></div>
+<div id="tiers" hidden><label>OpenRouter tier <select id="tier"><option value="all">All routes</option><option value="free">Free only</option><option value="paid">Paid only</option><option value="tee">TEE · Paid</option></select></label><small id="fresh"></small><button id="refresh">Refresh</button></div>
 <div id="caps"></div><small id="route"></small>
 <div class="row keys"><input aria-label="API key" type="password" id="secret" autocomplete="off" placeholder="API key"><button id="save">Save key</button><button id="forget">Forget</button></div>
 <small id="host"></small>

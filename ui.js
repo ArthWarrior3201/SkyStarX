@@ -6,17 +6,57 @@ function say(s){statusEl.textContent=s}
 function error(e){say(e.message.replace(/^.*?Error: /,''))}
 function update(){
  m=p.models.find(x=>x.name===model.value)
+ $('start').disabled=!m||busy||rec?.state==='recording'
+ if(!m){$('caps').replaceChildren('No matching route selected');$('route').textContent='Choose another tier or refresh.';$('notice').textContent='';return}
  $('caps').replaceChildren('Model inputs')
  for(const input of ['text',...m.inputs]){
  const tag=document.createElement('span');tag.textContent=input[0].toUpperCase()+input.slice(1);$('caps').append(tag)
  }
  const missing=m.inputs.filter(x=>!m.route.includes(x)&&!(x==='video'&&m.tool))
  $('route').textContent=(m.tool?'OpenAI Responses · Video read':{Video:'Video clips',Image:'Screenshots',Live:'Live session'}[m.mode])+(missing.length?' · '+missing.join(' and ')+' not listed by this gateway':'')
+ if(p.id==='openrouter')$('route').textContent=(m.name==='openrouter/free'?'Free · Automatically picks a compatible model':m.free?'Free · No paid fallback':m.tee?'Paid · TEE uses hardware-isolated processing':'Paid')+' · '+$('route').textContent
  $('notice').textContent='Run shares your primary display with '+p.name+' for up to 20 steps. '+(m.tool?'Clips upload to OpenAI with a one-hour expiry. Deletion is requested after each step.':'Close private windows first. Screen audio stays off.')
 }
+function renderModels(preferred){
+ const router=p.id==='openrouter'
+ const tier=$('tier').value
+ model.replaceChildren()
+ for(const [label,filter] of router?[
+  ['Free',x=>x.free],['Paid',x=>!x.free&&!x.tee],['Paid · Trusted Execution Environment',x=>x.tee]
+ ]:[['',()=>true]]){
+  const entries=p.models.filter(filter).filter(x=>!router||tier==='all'||(tier==='free'?x.free:tier==='paid'?!x.free:x.tee))
+  if(!entries.length)continue
+  const group=router?document.createElement('optgroup'):model
+  if(router){group.label=label+' ('+entries.length+')';model.append(group)}
+  for(const x of entries){
+   const text=x.name==='openrouter/free'?'openrouter/free · Automatic':x.name
+   group.append(new Option(text+' · '+(x.mode==='Live'?'Live · ':'')+x.inputs.map(i=>i[0].toUpperCase()+i.slice(1)).join(' + ')+(x.free?' · Free':router?' · Paid':''),x.name))
+  }
+ }
+ if([...model.options].some(o=>o.value===preferred))model.value=preferred
+ else if(router&&!preferred&&[...model.options].some(o=>o.value==='openrouter/free'))model.value='openrouter/free'
+ else if(router&&preferred){model.selectedIndex=-1}
+}
+async function refresh(){
+ const target=p,previous=model.value
+ $('refresh').disabled=true;$('fresh').textContent='Checking routes…'
+ try{
+ const models=await api.refresh()
+ if(p!==target)return
+ const selected=model.value||previous
+ p.models=models;renderModels(selected);update()
+ $('fresh').textContent=models.filter(x=>x.free).length+' free routes · Updated'
+ $('count').textContent=config.catalog.length+' providers · '+config.catalog.reduce((n,x)=>n+x.models.length,0).toLocaleString()+' models'
+ }catch{$('fresh').textContent='Offline · Saved list'}
+ finally{$('refresh').disabled=false}
+}
+$('refresh').onclick=refresh
+$('tier').onchange=()=>{renderModels();update()}
 function choose(){
  p=config.catalog.find(x=>x.id===provider.value)
- model.replaceChildren(...p.models.map(x=>new Option(x.name+' · '+(x.mode==='Live'?'Live · ':'')+x.inputs.map(i=>i[0].toUpperCase()+i.slice(1)).join(' + ')+(x.free?' · Free':''),x.name)))
+ $('tiers').hidden=p.id!=='openrouter'
+ $('tier').value='all'
+ renderModels()
  if(config.id===p.id&&p.models.some(x=>x.name===config.model))model.value=config.model
  else if(p.id==='openai')model.value='gpt-6.3-astra'
  else if(p.id==='google')model.value='gemini-helium'
@@ -40,11 +80,11 @@ async function init(){
  config.catalog.sort((a,b)=>(top.indexOf(a.id)+1||99)-(top.indexOf(b.id)+1||99))
  provider.replaceChildren(...config.catalog.map(x=>new Option(x.name,x.id)))
  $('count').textContent=config.catalog.length+' providers · '+config.catalog.reduce((n,p)=>n+p.models.length,0).toLocaleString()+' models'
- provider.value=config.catalog.some(x=>x.id===config.id)?config.id:'openai';choose()
+ provider.value=config.catalog.some(x=>x.id===config.id)?config.id:'openai';choose();if(p.id==='openrouter')refresh()
 }
-provider.onchange=choose;model.onchange=update
+provider.onchange=()=>{choose();if(p.id==='openrouter')refresh()};model.onchange=update
 async function save(value){
- try{await api.save(p.id,value);const previous=model.value;config=await api.config();choose();model.value=previous;update();say(value?'Key saved securely.':'Key removed.')}catch(e){error(e)}
+ try{await api.save(p.id,value);const previous=model.value,tier=$('tier').value;config=await api.config();choose();$('tier').value=tier;renderModels(previous);model.value=previous;update();say(value?'Key saved securely.':'Key removed.')}catch(e){error(e)}
 }
 $('save').onclick=()=>secret.value.trim()?save(secret.value.trim()):say('Enter a key first.')
 $('forget').onclick=()=>save('')
@@ -89,7 +129,7 @@ function halt(){stream?.getTracks().forEach(t=>t.stop());stream=null}
 window.onbeforeunload=halt
 window.addEventListener('halt',halt)
 $('start').onclick=async()=>{
- if(busy)return
+ if(busy||!m)return
  busy=true;$('start').disabled=true;say('Stopped.')
  try{
  await api.run(p.id,m.name,$('task').value,$('review').checked)

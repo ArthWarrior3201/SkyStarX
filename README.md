@@ -11,9 +11,17 @@ Experimental desktop assistant for Apple silicon Macs, Windows x64 and Linux x64
 
 Keep action review enabled. Unchecking it allows automatic clicks and scrolling. Typing and key presses still require approval. Check the active window before approving. Models can misinterpret coordinates and follow malicious instructions visible on screen. Use a test desktop without sensitive accounts. Never approve purchases, credential entry or destructive actions. Each run ends after at most 20 observations.
 
+## OpenRouter pricing
+
+Select **Free only** to see the [free router](https://openrouter.ai/docs/guides/routing/routers/free-router) and individual vision models explicitly listed with a `:free` suffix and zero prices. The router chooses a compatible free model automatically. A named route requests that exact model. Free routes still require an OpenRouter key and are subject to availability and rate limits.
+
+**Paid only** includes [TEE routes](https://openrouter.ai/blog/announcements/tee-encrypted-inference/). The `:tee` suffix requests hardware-isolated processing. It does not confer free access.
+
+SkyStarX checks the public OpenRouter models endpoint when you select the provider or click Refresh. It sends no credentials or screen content for this check. Free runs require a fresh zero-price listing and never retry on a paid route. The other providers use the bundled catalog.
+
 ## Compatibility
 
-The catalog includes 5,505 entries across 256 providers. Input badges describe model capabilities. The line beneath the badges identifies the screen transport exposed by the selected provider. Microphone transcription is a separate service and screen capture never includes audio.
+The catalog includes 5,526 entries across 256 providers. Input badges describe model capabilities. The line beneath the badges identifies the screen transport exposed by the selected provider. Microphone transcription is a separate service and screen capture never includes audio.
 
 - [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) accepts images and audio. The direct OpenAI route uses [hosted video reads](https://developers.openai.com/api/docs/guides/tools-video-understanding) in Responses. SkyStarX uploads each silent MP4 with a one-hour expiry and requests deletion after use. If deletion cannot be confirmed the session stops. The OpenRouter model listing currently lacks video input for this model, so that route uses screenshots.
 - [Gemini Helium](https://docs.cloud.google.com/gemini/platform/models/gemini/helium) supports images, audio and video. The Google route sends WebM clips to generateContent.

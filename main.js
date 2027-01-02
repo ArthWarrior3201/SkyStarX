@@ -30,6 +30,7 @@ app.whenReady().then(()=>{
  }catch{}
  cb({})
  })
+ handle('refresh',()=>require('./router').refreshRouter(find('openrouter')))
  handle('config',()=>({catalog,saved:Object.keys(state.keys),id:state.id,model:state.model}))
  handle('save',(id,value)=>{
  if(!find(id))throw Error('Unknown provider')
@@ -47,7 +48,11 @@ app.whenReady().then(()=>{
  form.append('file',new Blob([bytes],{type:'audio/webm'}),'command.webm')
  return (await request(find(id).url+'/audio/transcriptions',{Authorization:'Bearer '+key(id)},form,new AbortController().signal)).text
  })
- handle('run',(id,name,task,review)=>{
+ handle('run',async(id,name,task,review)=>{
+ if(id==='openrouter'&&(name.endsWith(':free')||name==='openrouter/free')){
+ try{await require('./router').refreshRouter(find(id))}catch{throw Error('Could not verify free access. Try again when OpenRouter is available.')}
+ if(!find(id).models.some(m=>m.name===name&&m.free))throw Error('Free route unavailable. Refresh the list and choose another free model.')
+ }
  if(job)throw Error('Already running')
  const p=find(id),m=p.models.find(x=>x.name===name),secret=key(id)
  if(!m||!task.trim())throw Error('Choose a model and enter a command.')

@@ -55,3 +55,22 @@ test('Google voice uses WAV and a Google key',async()=>{
  },catalog.find(p=>p.id==='google'),'fake',new Uint8Array([1,2]))
  assert.equal(result,'hello')
 })
+test('OpenRouter tiers use exact published IDs and never synthesize free variants',()=>{
+ const {routerModels}=require('./router')
+ const entry=(id,price='0',inputs=['text','image'])=>({id,architecture:{input_modalities:inputs,output_modalities:['text']},pricing:{prompt:price,completion:price}})
+ const routes=routerModels([entry('openrouter/free'),entry('a/b:free'),entry('a/b','1'),entry('a/b:tee','1'),entry('c/d','2'),entry('bad:free','1'),entry('text:free','0',['text'])])
+ assert.deepEqual(routes.filter(x=>x.free).map(x=>x.name),['a/b:free','openrouter/free'])
+ assert.deepEqual(routes.filter(x=>!x.free).map(x=>x.name),['a/b','c/d','a/b:tee'])
+ const bundled=catalog.find(p=>p.id==='openrouter').models
+ assert(bundled.some(x=>x.name==='openrouter/free'))
+ for(const m of bundled)assert.equal(m.free,m.name.endsWith(':free')||m.name==='openrouter/free')
+})
+test('Free chat sends the unmodified route and never retries a paid endpoint',async()=>{
+ const p=catalog.find(x=>x.id==='openrouter')
+ for(const m of p.models.filter(x=>x.free)){
+ let calls=0
+ global.fetch=async(url,opts)=>{calls++;assert.equal(JSON.parse(opts.body).model,m.name);return {ok:false,status:429}}
+ await assert.rejects(planner(p,m,'fake',new AbortController().signal)('task','data'),/429/)
+ assert.equal(calls,1)
+ }
+})
